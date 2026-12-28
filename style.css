@@ -197,8 +197,8 @@ main {
   flex-direction: column;
 }
 .gantt-toolbar {
-  min-height: 58px;
-  padding: 8px 10px;
+  min-height: 44px;
+  padding: 5px 9px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -206,13 +206,14 @@ main {
   border-bottom: 1px solid var(--border);
   background: #f7f9fc;
 }
-.gantt-control { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); }
-.gantt-control input[type="date"] { height: 34px; padding: 4px 7px; border: 1px solid var(--border); border-radius: 5px; }
+.gantt-control { display: flex; flex-direction: column; gap: 1px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.gantt-control input[type="date"] { height: 28px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 5px; }
 .gantt-control-wide { min-width: 150px; }
 .gantt-control-wide input[type="range"] { width: 150px; }
-.gantt-reset-btn { height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 5px; background: #fff; color: var(--blue); font-weight: 700; cursor: pointer; }
+.gantt-reset-btn { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 5px; background: #fff; color: var(--blue); font-weight: 700; cursor: pointer; }
 .gantt-range-label { margin-left: auto; color: var(--blue); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .gantt-grid {
+  display: grid;
   grid-template-columns: 280px minmax(calc(var(--unit-count) * var(--unit-width)), 1fr);
   min-width: calc(280px + var(--unit-count) * var(--unit-width));
 }
@@ -222,7 +223,7 @@ main {
 }
 .gantt-unit-row, .gantt-track { grid-template-columns: repeat(var(--unit-count), minmax(var(--unit-width), 1fr)); }
 .gantt-unit-row { display: grid; }
-.gantt-unit { height: 48px; display:flex; align-items:center; justify-content:center; color: var(--blue); background:#f0f3f8; border-left:1px solid #dfe4ed; border-bottom:3px solid var(--orange); font-size:12px; font-weight:700; }
+.gantt-unit { height: 34px; display:flex; align-items:center; justify-content:center; color: var(--blue); background:#f0f3f8; border-left:1px solid #dfe4ed; border-bottom:2px solid var(--orange); font-size:11px; font-weight:700; }
 .gantt-track { overflow: hidden; }
 .gantt-group { border: 0; border-bottom: 1px solid #dce2eb; cursor: pointer; text-align: left; width: 100%; }
 .gantt-collapse-icon { width: 12px; color: var(--muted); font-size: 10px; }
@@ -233,7 +234,7 @@ main {
   position: sticky;
   top: 0;
   z-index: 3;
-  height: 48px;
+  height: 34px;
   display: flex;
   align-items: center;
   padding: 0 12px;
@@ -248,10 +249,6 @@ main {
   border-bottom: 3px solid var(--orange);
 }
 .gantt-timeline-header { position: sticky; top: 0; z-index: 3; }
-.gantt-month-row {
-  display: grid;
-  grid-template-columns: repeat(var(--month-count), minmax(132px, 1fr));
-}
 .gantt-month {
   position: static;
   justify-content: center;
@@ -263,26 +260,26 @@ main {
 .gantt-body {
   position: relative;
   display: grid;
-  grid-template-columns: 280px minmax(calc(var(--month-count) * 132px), 1fr);
+  grid-template-columns: 280px minmax(calc(var(--unit-count) * var(--unit-width)), 1fr);
   grid-column: 1 / -1;
-  min-width: calc(280px + var(--month-count) * 132px);
+  min-width: calc(280px + var(--unit-count) * var(--unit-width));
 }
 .gantt-group {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 9px;
-  min-height: 42px;
-  padding: 0 14px;
+  min-height: 30px;
+  padding: 0 10px;
   color: var(--blue);
   background: #f2f5fa;
   border-bottom: 1px solid #dce2eb;
-  font-size: 14px;
+  font-size: 12px;
 }
 .gantt-group-dot {
-  width: 12px;
-  height: 12px;
-  flex: 0 0 12px;
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
   border-radius: 50%;
   background: var(--group-color);
 }
@@ -300,34 +297,34 @@ main {
   position: sticky;
   left: 0;
   z-index: 2;
-  min-height: 58px;
-  padding: 8px 14px 8px 30px;
+  min-height: 42px;
+  padding: 4px 10px 4px 24px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 1px;
   background: #fff;
   border-bottom: 1px solid #e0e4eb;
   box-shadow: 2px 0 4px rgba(23,25,29,0.06);
 }
-.gantt-row-label strong { font-size: 14px; line-height: 1.25; color: #343a44; }
-.gantt-row-label span { color: var(--muted); font-size: 12px; line-height: 1.3; }
-.gantt-row-label small { color: var(--group-color); font-size: 11px; line-height: 1.3; }
+.gantt-row-label strong { font-size: 12px; line-height: 1.2; color: #343a44; }
+.gantt-row-label span { color: var(--muted); font-size: 10px; line-height: 1.2; }
+.gantt-row-label small { color: var(--group-color); font-size: 10px; line-height: 1.2; }
 .gantt-track {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--month-count), minmax(132px, 1fr));
-  min-height: 58px;
+  grid-template-columns: repeat(var(--unit-count), minmax(var(--unit-width), 1fr));
+  min-height: 42px;
   border-bottom: 1px solid #e0e4eb;
   background-color: #fff;
   background-image: linear-gradient(to right, transparent calc(100% - 1px), #e6e9ef calc(100% - 1px));
-  background-size: calc(100% / var(--month-count)) 100%;
+  background-size: calc(100% / var(--unit-count)) 100%;
 }
 .gantt-month-guide { display: none; }
 .gantt-bar {
   position: absolute;
-  top: 18px;
-  height: 22px;
+  top: 11px;
+  height: 18px;
   min-width: 6px;
   border-radius: 3px;
   background: var(--group-color);
@@ -372,7 +369,7 @@ main {
 }
 .gantt-milestone-label {
   position: sticky;
-  top: 5px;
+  top: 2px;
   z-index: 5;
   display: inline-block;
   width: max-content;
@@ -785,7 +782,7 @@ input:focus, textarea:focus, select:focus {
   .gantt-body { grid-template-columns: 190px minmax(calc(var(--unit-count) * var(--unit-width)), 1fr); min-width: calc(190px + var(--unit-count) * var(--unit-width)); }
   .gantt-month-row, .gantt-track { grid-template-columns: repeat(var(--unit-count), minmax(var(--unit-width), 1fr)); }
   .gantt-milestones { left: 190px; }
-  .gantt-row-label { padding: 8px 8px 8px 16px; }
+  .gantt-row-label { padding: 4px 6px 4px 14px; }
 
   .column {
     width: 100% !important;

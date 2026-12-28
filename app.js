@@ -18,6 +18,12 @@ let pendingNewMentors = [];
 let pendingBlockTaskId = null;
 let suppressCardClick = false;
 let pollTimer = null;
+let ganttAvailable = false;
+let ganttZoom = 0;
+let ganttFocus = 0;
+let ganttCustomStart = "";
+let ganttCustomEnd = "";
+const ganttCollapsed = new Set();
 
 // Touch Drag System
 let activeDragCard = null;
@@ -964,6 +970,7 @@ function renderGantt() {
   const units = [];
   for (let cursor = rangeStartTime; cursor < rangeEndTime; cursor += unitDays * day) units.push(cursor);
   if (!units.length) units.push(rangeStartTime);
+  const axisDuration = units.length * unitDays * day;
 
   const grid = document.createElement("div");
   grid.className = "gantt-grid";
@@ -1025,8 +1032,8 @@ function renderGantt() {
       const barStart = Math.max(row.startTime, rangeStartTime);
       const barEnd = Math.min(row.endTime + day, rangeEndTime);
       if (barEnd > barStart) {
-        bar.style.left = `${((barStart - rangeStartTime) / rangeDuration) * 100}%`;
-        bar.style.width = `${((barEnd - barStart) / rangeDuration) * 100}%`;
+        bar.style.left = `${((barStart - rangeStartTime) / axisDuration) * 100}%`;
+        bar.style.width = `${((barEnd - barStart) / axisDuration) * 100}%`;
         bar.title = `${row.goal}: ${formatDate(row.start)} – ${formatDate(row.end)}${row.notes ? ` | ${row.notes}` : ""}`;
         track.appendChild(bar);
       }
@@ -1035,7 +1042,7 @@ function renderGantt() {
       if (todayTime >= rangeStartTime && todayTime < rangeEndTime) {
         const todayLine = document.createElement("span");
         todayLine.className = "gantt-today";
-        todayLine.style.left = `${((todayTime - rangeStartTime) / rangeDuration) * 100}%`;
+        todayLine.style.left = `${((todayTime - rangeStartTime) / axisDuration) * 100}%`;
         track.appendChild(todayLine);
       }
       body.append(label, track);
@@ -1050,8 +1057,8 @@ function renderGantt() {
     if (markerEnd <= markerStart) return;
     const marker = document.createElement("div");
     marker.className = "gantt-milestone";
-    marker.style.left = `${((markerStart - rangeStartTime) / rangeDuration) * 100}%`;
-    marker.style.width = `${((markerEnd - markerStart) / rangeDuration) * 100}%`;
+    marker.style.left = `${((markerStart - rangeStartTime) / axisDuration) * 100}%`;
+    marker.style.width = `${((markerEnd - markerStart) / axisDuration) * 100}%`;
     marker.innerHTML = `<span class="gantt-milestone-label">${escapeHtml(event.name)}</span><span class="gantt-milestone-band"></span>`;
     milestoneLayer.appendChild(marker);
   });
