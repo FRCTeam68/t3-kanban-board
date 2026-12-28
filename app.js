@@ -5,7 +5,9 @@ let showBacklog = localStorage.getItem("ttt_show_backlog") === "true";
 let data = {
   students: [],
   mentors: [],
-  tasks: []
+  tasks: [],
+  gantt: [],
+  competitions: []
 };
 
 let activeTaskId = null;
@@ -150,7 +152,11 @@ async function fetchTasksFromSheets(isManual = false) {
     }
     if (json.students) data.students = json.students;
     if (json.mentors) data.mentors = json.mentors;
+    ganttAvailable = Array.isArray(json.gantt);
+    data.gantt = ganttAvailable ? json.gantt.map(normalizeGanttRow) : [];
+    data.competitions = Array.isArray(json.competitions) ? json.competitions.map(normalizeCompetition) : [];
     render();
+    if (!document.getElementById("ganttView").hidden) renderGantt();
     setSyncStatus("ok", "Live with Sheets • " + new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}));
   } catch (err) {
     console.error("Fetch failed:", err);
@@ -857,17 +863,261 @@ function escapeHtml(s){
   return String(s ?? "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[m]));
 }
 
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") document.querySelectorAll(".modal-backdrop.open").forEach(x => x.classList.remove("open"));
+// Gantt chart functions
+function normalizeGanttRow(row) {
+  const fields = Object.fromEntries(Object.entries(row || {}).map(([key, value]) => [
+    key.toLowerCase().replace(/[^a-z0-9]/g, ""), value
+  ]));
+  const get = (...keys) => {
+    for (const key of keys) {
+      const value = fields[key];
+      if (value !== undefined && value !== null && String(value).trim()) return String(value).trim();
+    }
+    return "";
+  };
+  const start = get("startdate", "start");
+  const end = get("targetdate", "enddate", "target", "end");
+  return {
+    id: get("id"),
+    goal: get("goalphase", "goal", "phase", "title", "task"),
+    workstream: get("workstream", "group", "category", "team") || "Roadmap",
+    start,
+    end,
+    startTime: parseGanttDate(start),
+    endTime: parseGanttDate(end),
+    status: get("status") || "Planned",
+    lead: get("lead", "owner"),
+    notes: get("notes")
+  };
+}
+
+function normalizeCompetition(row) {
+  const fields = Object.fromEntries(Object.entries(row || {}).map(([key, value]) => [
+    key.toLowerCase().replace(/[^a-z0-9]/g, ""), value
+  ]));
+  const name = fields.competition || fields.event || fields.name || fields.title || "Competition";
+  const start = fields.startdate || fields.start || fields.date || fields.competitiondate || fields.eventdate || "";
+  const end = fields.enddate || fields.end || start;
+  return { name: String(name).trim(), start: String(start).trim(), end: String(end).trim(), startTime: parseGanttDate(start), endTime: parseGanttDate(end) };
+}
+
+function parseGanttDate(value) {
+  if (!value) return NaN;
+  const match = String(value).match(/^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})/);
+  const date = match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : new Date(value);
+  return Number.isNaN(date.getTime()) ? NaN : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function renderGantt() {
+  const chart = document.getElementById("ganttChart");
+  if (!chart) return;
+  chart.innerHTML = "";
+  if (!ganttAvailable) {
+    chart.innerHTML = '<div class="gantt-message"><strong>Gantt data is not connected yet.</strong><span>Update the Apps Script response to include a <code>gantt</code> array.</span></div>';
+    return;
+  }
+
+  const rows = data.gantt.filter(row => row.goal && Number.isFinite(row.startTime) && Number.isFinite(row.endTime) && row.endTime >= row.startTime).sort((a, b) => a.startTime - b.startTime);
+  const competitions = data.competitions.filter(event => event.name && Number.isFinite(event.startTime) && Number.isFinite(event.endTime) && event.endTime >= event.startTime).sort((a, b) => a.startTime - b.startTime);
+  if (!rows.length && !competitions.length) {
+    chart.innerHTML = '<div class="gantt-message"><strong>No dated goals yet.</strong><span>Add Start Date and Target Date values to the Gantt sheet.</span></div>';
+    return;
+  }
+
+  const day = 86400000;
+  const allStarts = [...rows.map(row => row.startTime), ...competitions.map(event => event.startTime)];
+  const allEnds = [...rows.map(row => row.endTime + day), ...competitions.map(event => event.endTime + day)];
+  const fullStart = Math.min(...allStarts);
+  const fullEnd = Math.max(...allEnds);
+  const fullDuration = Math.max(day, fullEnd - fullStart);
+  let rangeStartTime = fullStart;
+  let rangeEndTime = fullEnd;
+
+  if (ganttCustomStart && ganttCustomEnd) {
+    const customStart = parseGanttDate(ganttCustomStart);
+    const customEnd = parseGanttDate(ganttCustomEnd);
+    if (Number.isFinite(customStart) && Number.isFinite(customEnd) && customEnd >= customStart) {
+      rangeStartTime = customStart;
+      rangeEndTime = customEnd + day;
+    }
+  } else {
+    const zoomRatio = Math.pow(1 - ganttZoom / 100, 1.7);
+    const visibleDuration = Math.max(14 * day, fullDuration * zoomRatio);
+    const maxStart = Math.max(fullStart, fullEnd - visibleDuration);
+    rangeStartTime = Math.floor((fullStart + (maxStart - fullStart) * ganttFocus / 100) / day) * day;
+    rangeEndTime = Math.min(fullEnd, rangeStartTime + visibleDuration);
+  }
+
+  const rangeDuration = Math.max(day, rangeEndTime - rangeStartTime);
+  const visibleDays = Math.ceil(rangeDuration / day);
+  let unitDays = 30;
+  let unitWidth = 132;
+  let unitLabel = date => date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  if (visibleDays <= 35) {
+    unitDays = 1; unitWidth = 68;
+    unitLabel = date => date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  } else if (visibleDays <= 90) {
+    unitDays = 7; unitWidth = 82;
+    unitLabel = date => date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  }
+
+  const units = [];
+  for (let cursor = rangeStartTime; cursor < rangeEndTime; cursor += unitDays * day) units.push(cursor);
+  if (!units.length) units.push(rangeStartTime);
+
+  const grid = document.createElement("div");
+  grid.className = "gantt-grid";
+  grid.style.setProperty("--unit-count", units.length);
+  grid.style.setProperty("--unit-width", `${unitWidth}px`);
+  const heading = document.createElement("div");
+  heading.className = "gantt-heading";
+  heading.textContent = "GOAL / PHASE";
+  const header = document.createElement("div");
+  header.className = "gantt-timeline-header";
+  const unitRow = document.createElement("div");
+  unitRow.className = "gantt-unit-row";
+  units.forEach(unitTime => {
+    const cell = document.createElement("div");
+    cell.className = "gantt-unit";
+    cell.textContent = unitLabel(new Date(unitTime));
+    unitRow.appendChild(cell);
+  });
+  header.appendChild(unitRow);
+  grid.append(heading, header);
+
+  const body = document.createElement("div");
+  body.className = "gantt-body";
+  body.style.setProperty("--unit-count", units.length);
+  body.style.setProperty("--unit-width", `${unitWidth}px`);
+  const groups = new Map();
+  rows.forEach(row => {
+    if (!groups.has(row.workstream)) groups.set(row.workstream, []);
+    groups.get(row.workstream).push(row);
+  });
+  const colors = ["blue", "orange", "green", "red"];
+
+  [...groups.entries()].forEach(([workstream, groupRows], groupIndex) => {
+    const collapsed = ganttCollapsed.has(workstream);
+    const groupHeader = document.createElement("button");
+    groupHeader.type = "button";
+    groupHeader.className = `gantt-group gantt-color-${colors[groupIndex % colors.length]}`;
+    groupHeader.setAttribute("aria-expanded", String(!collapsed));
+    groupHeader.innerHTML = `<span class="gantt-collapse-icon">${collapsed ? "▶" : "▼"}</span><span class="gantt-group-dot"></span><strong>${escapeHtml(workstream)}</strong><span class="gantt-group-count">${groupRows.length}</span>`;
+    groupHeader.addEventListener("click", () => {
+      collapsed ? ganttCollapsed.delete(workstream) : ganttCollapsed.add(workstream);
+      renderGantt();
+    });
+    body.appendChild(groupHeader);
+    if (collapsed) return;
+
+    groupRows.forEach(row => {
+      const label = document.createElement("div");
+      label.className = `gantt-row-label gantt-color-${colors[groupIndex % colors.length]}`;
+      label.innerHTML = `<strong>${escapeHtml(row.goal)}</strong><span>${formatDate(row.start)} – ${formatDate(row.end)}</span>${row.lead ? `<small>${escapeHtml(row.lead)} · ${escapeHtml(row.status)}</small>` : `<small>${escapeHtml(row.status)}</small>`}`;
+      const track = document.createElement("div");
+      track.className = "gantt-track";
+      track.style.setProperty("--unit-count", units.length);
+      track.style.setProperty("--unit-width", `${unitWidth}px`);
+
+      const bar = document.createElement("div");
+      const statusClass = row.status.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      bar.className = `gantt-bar gantt-color-${colors[groupIndex % colors.length]} status-${statusClass}`;
+      const barStart = Math.max(row.startTime, rangeStartTime);
+      const barEnd = Math.min(row.endTime + day, rangeEndTime);
+      if (barEnd > barStart) {
+        bar.style.left = `${((barStart - rangeStartTime) / rangeDuration) * 100}%`;
+        bar.style.width = `${((barEnd - barStart) / rangeDuration) * 100}%`;
+        bar.title = `${row.goal}: ${formatDate(row.start)} – ${formatDate(row.end)}${row.notes ? ` | ${row.notes}` : ""}`;
+        track.appendChild(bar);
+      }
+
+      const todayTime = parseGanttDate(new Date().toISOString().slice(0, 10));
+      if (todayTime >= rangeStartTime && todayTime < rangeEndTime) {
+        const todayLine = document.createElement("span");
+        todayLine.className = "gantt-today";
+        todayLine.style.left = `${((todayTime - rangeStartTime) / rangeDuration) * 100}%`;
+        track.appendChild(todayLine);
+      }
+      body.append(label, track);
+    });
+  });
+
+  const milestoneLayer = document.createElement("div");
+  milestoneLayer.className = "gantt-milestones";
+  competitions.forEach(event => {
+    const markerStart = Math.max(event.startTime, rangeStartTime);
+    const markerEnd = Math.min(event.endTime + day, rangeEndTime);
+    if (markerEnd <= markerStart) return;
+    const marker = document.createElement("div");
+    marker.className = "gantt-milestone";
+    marker.style.left = `${((markerStart - rangeStartTime) / rangeDuration) * 100}%`;
+    marker.style.width = `${((markerEnd - markerStart) / rangeDuration) * 100}%`;
+    marker.innerHTML = `<span class="gantt-milestone-label">${escapeHtml(event.name)}</span><span class="gantt-milestone-band"></span>`;
+    milestoneLayer.appendChild(marker);
+  });
+  body.appendChild(milestoneLayer);
+  grid.appendChild(body);
+  chart.appendChild(grid);
+
+  const rangeLabel = document.getElementById("ganttRangeLabel");
+  if (rangeLabel) rangeLabel.textContent = `${formatDate(new Date(rangeStartTime).toISOString().slice(0, 10))} – ${formatDate(new Date(rangeEndTime - day).toISOString().slice(0, 10))}`;
+}
+
+function setActiveView(view) {
+  const isKanban = view === "kanban";
+  document.getElementById("kanbanTab").classList.toggle("active", isKanban);
+  document.getElementById("kanbanTab").setAttribute("aria-selected", String(isKanban));
+  document.getElementById("ganttTab").classList.toggle("active", !isKanban);
+  document.getElementById("ganttTab").setAttribute("aria-selected", String(!isKanban));
+  document.getElementById("board").hidden = !isKanban;
+  document.getElementById("ganttView").hidden = isKanban;
+  ["addTaskBtn", "toggleBacklogBtn", "claimBtn"].forEach(id => {
+    const button = document.getElementById(id);
+    if (button) button.classList.toggle("view-hidden", !isKanban);
+  });
+  document.getElementById("footerHelp").textContent = isKanban
+    ? "Drag left bar to move • Swipe list to scroll • Tap to assign • ✏️ to edit"
+    : "Drag the zoom slider or enter exact dates • Click category names to collapse them";
+  if (!isKanban) renderGantt();
+}
+
+// Event Listeners for Timeline Controls
+document.getElementById("kanbanTab").addEventListener("click", () => setActiveView("kanban"));
+document.getElementById("ganttTab").addEventListener("click", () => setActiveView("gantt"));
+
+document.getElementById("ganttZoom").addEventListener("input", e => {
+  ganttZoom = Number(e.target.value);
+  ganttCustomStart = "";
+  ganttCustomEnd = "";
+  document.getElementById("ganttStartDate").value = "";
+  document.getElementById("ganttEndDate").value = "";
+  renderGantt();
 });
 
-// Bind top header toolbar buttons
-bindInstantTap("addTaskBtn", openAddTaskModal);
-bindInstantTap("fullscreenBtn", toggleFullscreen);
-bindInstantTap("toggleBacklogBtn", toggleBacklog);
-bindInstantTap("refreshBtn", manualRefresh);
-bindInstantTap("claimBtn", openClaim);
-bindInstantTap("settingsBtn", openSettings);
+document.getElementById("ganttFocus").addEventListener("input", e => {
+  ganttFocus = Number(e.target.value);
+  renderGantt();
+});
+
+["ganttStartDate", "ganttEndDate"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    ganttCustomStart = document.getElementById("ganttStartDate").value;
+    ganttCustomEnd = document.getElementById("ganttEndDate").value;
+    renderGantt();
+  });
+});
+
+document.getElementById("ganttResetBtn").addEventListener("click", () => {
+  ganttZoom = 0;
+  ganttFocus = 0;
+  ganttCustomStart = "";
+  ganttCustomEnd = "";
+  document.getElementById("ganttZoom").value = "0";
+  document.getElementById("ganttFocus").value = "0";
+  document.getElementById("ganttStartDate").value = "";
+  document.getElementById("ganttEndDate").value = "";
+  renderGantt();
+});
 
 // Boot
 updateBacklogBtn();

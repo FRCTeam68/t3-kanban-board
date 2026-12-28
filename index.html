@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body id="appRoot">
 
@@ -42,10 +42,38 @@
     <div class="loading-text">Loading...</div>
   </div>
 
+  <nav class="view-tabs" aria-label="Workspace views">
+    <button type="button" class="view-tab active" id="kanbanTab" aria-selected="true">Task Board</button>
+    <button type="button" class="view-tab" id="ganttTab" aria-selected="false">Timeline</button>
+  </nav>
+
   <div class="board" id="board"></div>
+  <section class="gantt-view" id="ganttView" aria-label="Gantt roadmap" hidden>
+    <div class="gantt-toolbar" aria-label="Timeline controls">
+      <label class="gantt-control gantt-control-wide">
+        <span>Zoom</span>
+        <input id="ganttZoom" type="range" min="0" max="100" value="0">
+      </label>
+      <label class="gantt-control">
+        <span>Start date</span>
+        <input id="ganttStartDate" type="date">
+      </label>
+      <label class="gantt-control">
+        <span>End date</span>
+        <input id="ganttEndDate" type="date">
+      </label>
+      <label class="gantt-control gantt-control-wide" id="ganttFocusControl">
+        <span>Move range</span>
+        <input id="ganttFocus" type="range" min="0" max="100" value="0">
+      </label>
+      <button type="button" id="ganttResetBtn" class="gantt-reset-btn" title="Reset timeline range">Reset</button>
+      <span class="gantt-range-label" id="ganttRangeLabel"></span>
+    </div>
+    <div class="gantt-scroll" id="ganttChart"></div>
+  </section>
   <footer class="footer">
     <div class="saved"><span class="dot" id="syncDot"></span><span id="saveStatus">Connecting to Sheets...</span></div>
-    <div class="footer-help">Drag left bar to move • Swipe list to scroll • Tap to assign • ✏️ to edit</div>
+    <div class="footer-help" id="footerHelp">Drag left bar to move • Swipe list to scroll • Tap to assign • ✏️ to edit</div>
   </footer>
 </main>
 
@@ -244,7 +272,7 @@
   </div>
 </div>
 
-<!-- Use JS cache version 13 -->
-<script src="app.js?v=13"></script>
+<!-- Use JS cache version 14 -->
+<script src="app.js?v=15"></script>
 </body>
 </html>
